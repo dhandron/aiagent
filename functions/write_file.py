@@ -21,15 +21,20 @@ def write_file(working_directory, file_path, content):
     return f'Successfully wrote to "{file_path}" ({len(content)} characters written)'
 
 schema_write_file = types.FunctionDeclaration(
-    name="get_write_file",
+    name="write_file",
     description="Writes content to a specified file relative to the working directory",
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
-            "directory": types.Schema(
+            "file_path": types.Schema(
                 type=types.Type.STRING,
-                description="Path to the file, relative to the working directory.  Content to be written to the file",
+                description="Path to the file, relative to the working directory.",
+            ),
+            "content": types.Schema(
+                type=types.Type.STRING,
+                description="Text to be written to file.",
             ),
         },
+    required = ["file_path", "content"]
     ),
 )
