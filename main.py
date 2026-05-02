@@ -5,6 +5,7 @@ from google import genai
 from google.genai import types
 from prompts import system_prompt
 from call_function import available_functions
+from call_function import call_function
 
 
 
@@ -35,12 +36,22 @@ def main():
     if response.usage_metadata is None:
         raise RuntimeError("usage_metadata is None.  Maybe a failed API request")
     if response.function_calls:
+        function_results = []
         for call in response.function_calls:
-            print(f"Calling function: {call.name}({call.args})")
+            #print(f"main(): Calling function: {call.name}({call.args})")
+            function_call_result = call_function(call, verbose=True)
+            if not function_call_result.parts:
+                raise Exception("function_call_recult has empty .parts")
+            if function_call_result.parts[0].function_response is None:
+                raise Exception('function_response is None')
+            if function_call_result.parts[0].function_response.response is None:
+                raise Exception('function_response.response is None')
+            function_results.append(function_call_result.parts[0])
     if args.verbose:
         print(f"User prompt: {args.user_prompt}")
         print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
         print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
+        print(f"-> {function_call_result.parts[0].function_response.response}")
     if response.text:
         print(f"Response: \n{response.text}")
 
