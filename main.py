@@ -1,4 +1,5 @@
 import os
+import sys
 import argparse
 from dotenv import load_dotenv
 from google import genai
@@ -25,36 +26,44 @@ def main():
     messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
 
 
-    #prompt = args.user_prompt
-    response = client.models.generate_content(model="gemini-2.5-flash", 
-                                              contents=messages,
-                                              config=types.GenerateContentConfig(tools=[available_functions],
-                                                                                 system_instruction=system_prompt, 
-                                                                                 #temperature=0
-                                                                                 ))
-    
-    if response.usage_metadata is None:
-        raise RuntimeError("usage_metadata is None.  Maybe a failed API request")
-    if response.function_calls:
-        function_results = []
-        for call in response.function_calls:
-            #print(f"main(): Calling function: {call.name}({call.args})")
-            function_call_result = call_function(call, verbose=True)
-            if not function_call_result.parts:
-                raise Exception("function_call_recult has empty .parts")
-            if function_call_result.parts[0].function_response is None:
-                raise Exception('function_response is None')
-            if function_call_result.parts[0].function_response.response is None:
-                raise Exception('function_response.response is None')
-            function_results.append(function_call_result.parts[0])
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
-        print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
-        print(f"-> {function_call_result.parts[0].function_response.response}")
-    if response.text:
-        print(f"Response: \n{response.text}")
+    for _ in range(20):
+        #prompt = args.user_prompt
+        response = client.models.generate_content(model="gemini-2.5-flash", 
+                                                contents=messages,
+                                                config=types.GenerateContentConfig(tools=[available_functions],
+                                                                                    system_instruction=system_prompt, 
+                                                                                    #temperature=0
+                                                                                    ))
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate.content)
 
+        if response.usage_metadata is None:
+            raise RuntimeError("usage_metadata is None.  Maybe a failed API request")
+        if response.function_calls:
+            function_results = []
+            for call in response.function_calls:
+                #print(f"main(): Calling function: {call.name}({call.args})")
+                function_call_result = call_function(call, verbose=False)
+                if not function_call_result.parts:
+                    raise Exception("function_call_recult has empty .parts")
+                if function_call_result.parts[0].function_response is None:
+                    raise Exception('function_response is None')
+                if function_call_result.parts[0].function_response.response is None:
+                    raise Exception('function_response.response is None')
+                function_results.append(function_call_result.parts[0])
+            messages.append(types.Content(role="user", parts=function_results))
+        else:
+            print(f"Response: \n{response.text}")
+            return
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
+            print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
+            print(f"-> {function_call_result.parts[0].function_response.response}")
+ 
+    print("maximum number of iterations exceeded")
+    sys.exit(1)
 
 if __name__ == "__main__":
     main()
